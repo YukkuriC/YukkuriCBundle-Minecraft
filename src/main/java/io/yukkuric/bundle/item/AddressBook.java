@@ -77,8 +77,10 @@ public class AddressBook extends Item implements ShiftScrollable {
         if (player instanceof ServerPlayer serverPlayer) {
             var targetLevel = serverPlayer.server.getLevel(location.dimension());
             Vec3 target = Vec3.atBottomCenterOf(location.target());
-            serverPlayer.changeDimension(new DimensionTransition(targetLevel, target,
-                    serverPlayer.getDeltaMovement(), serverPlayer.getYRot(), serverPlayer.getXRot(),
+            // 骑乘时传送载具，载具会带着玩家一起过去
+            Entity toTeleport = serverPlayer.getRootVehicle();
+            toTeleport.changeDimension(new DimensionTransition(targetLevel, target,
+                    toTeleport.getDeltaMovement(), serverPlayer.getYRot(), serverPlayer.getXRot(),
                     DimensionTransition.DO_NOTHING));
             serverPlayer.resetFallDistance();
             serverPlayer.resetCurrentImpulseContext();
