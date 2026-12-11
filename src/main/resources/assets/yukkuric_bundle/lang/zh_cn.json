@@ -14,5 +14,8 @@
   "tooltip.yukkuric_bundle.address_book.empty": "该槽位未存储位置",
   "tooltip.yukkuric_bundle.address_book.location": "位置：%s（%d, %d, %d）",
   "tooltip.yukkuric_bundle.address_book.saved": "已将位置存入槽位 %d",
+  "tooltip.yukkuric_bundle.address_book.confirm": "将写入位置 %s（%d, %d, %d），再次右键确认",
+  "tooltip.yukkuric_bundle.address_book.confirm_clear": "将清除槽位 %d，再次右键确认",
+  "tooltip.yukkuric_bundle.address_book.cleared": "已清除槽位 %d",
   "foo": "bar"
 }

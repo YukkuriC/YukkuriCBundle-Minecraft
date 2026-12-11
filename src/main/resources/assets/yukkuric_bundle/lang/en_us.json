@@ -14,5 +14,8 @@
   "tooltip.yukkuric_bundle.address_book.empty": "No location stored in this slot",
   "tooltip.yukkuric_bundle.address_book.location": "Location: %s (%d, %d, %d)",
   "tooltip.yukkuric_bundle.address_book.saved": "Saved location to slot %d",
+  "tooltip.yukkuric_bundle.address_book.confirm": "Will write location %s (%d, %d, %d), right-click again to confirm",
+  "tooltip.yukkuric_bundle.address_book.confirm_clear": "Will clear slot %d, right-click again to confirm",
+  "tooltip.yukkuric_bundle.address_book.cleared": "Cleared slot %d",
   "foo": "bar"
 }

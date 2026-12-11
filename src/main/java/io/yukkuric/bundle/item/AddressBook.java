@@ -19,6 +19,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.context.UseOnContext;
@@ -40,31 +41,36 @@ public class AddressBook extends Item implements ShiftScrollable {
         super(PROPS);
     }
 
-    /** shift+右键：把点选方块及其法向量所在的位置与维度存入当前槽位 */
+    /** shift+右键：点中方块记录该方块；点空或实体时清除当前槽位 */
     @Override
     public InteractionResult useOn(UseOnContext context) {
         Player player = context.getPlayer();
         if (!player.isShiftKeyDown()) return InteractionResult.PASS;
 
         Level level = context.getLevel();
+        BlockPos pos = context.getClickedPos();
         ItemStack stack = context.getItemInHand();
-        int slot = getSelectedSlot(stack);
-        BlockState clicked = level.getBlockState(context.getClickedPos());
-        setLocation(stack, slot, new Location(level.dimension(), context.getClickedPos(), context.getClickedFace(), Optional.of(clicked)));
-
-        if (!level.isClientSide) {
-            player.displayClientMessage(
-                    Component.translatable("tooltip.yukkuric_bundle.address_book.saved", slot), true);
-            level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1f, 1f);
-        }
+        applySlotChange(level, player, stack, getSelectedSlot(stack),
+                Optional.of(new Location(level.dimension(), pos, context.getClickedFace(), Optional.of(level.getBlockState(pos)))));
         return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    @Override
+    public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity target, InteractionHand hand) {
+        if (!player.isShiftKeyDown()) return InteractionResult.PASS;
+        clearSlot(player, stack);
+        return InteractionResult.sidedSuccess(player.level().isClientSide);
     }
 
     /** 右键：按末影珍珠的方式传送到当前槽位记录的位置 */
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
+        // shift 右键用于记录/清除地址，未点中方块时清除当前槽位
+        if (player.isShiftKeyDown()) {
+            clearSlot(player, stack);
+            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+        }
         Location location = getLocation(stack, getSelectedSlot(stack));
         if (location == null) {
             if (player instanceof ServerPlayer serverPlayer) {
@@ -87,6 +93,7 @@ public class AddressBook extends Item implements ShiftScrollable {
             targetLevel.playSound(null, target.x, target.y, target.z,
                     SoundEvents.PLAYER_TELEPORT, SoundSource.PLAYERS, 1f, 1f);
         }
+        stack.remove(YCDataComponents.ADDRESS_BOOK_CONFIRM.get());
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
 
@@ -155,16 +162,70 @@ public class AddressBook extends Item implements ShiftScrollable {
         return locations == null ? null : locations.get(String.valueOf(slot));
     }
 
-    public static void setLocation(ItemStack stack, int slot, Location location) {
+    /** 写入或清除指定槽位，location 为空表示清除 */
+    public static void setLocation(ItemStack stack, int slot, Optional<Location> location) {
         var locations = stack.get(YCDataComponents.ADDRESS_BOOK_LOCATIONS.get());
         var mutLocations = locations != null ? new HashMap<>(locations) : new HashMap<String, Location>();
-        mutLocations.put(String.valueOf(slot), location);
-        stack.set(YCDataComponents.ADDRESS_BOOK_LOCATIONS.get(), mutLocations);
+        if (location.isPresent()) {
+            mutLocations.put(String.valueOf(slot), location.get());
+        } else {
+            mutLocations.remove(String.valueOf(slot));
+        }
+        if (mutLocations.isEmpty()) {
+            stack.remove(YCDataComponents.ADDRESS_BOOK_LOCATIONS.get());
+        } else {
+            stack.set(YCDataComponents.ADDRESS_BOOK_LOCATIONS.get(), mutLocations);
+        }
+    }
+
+    /** 清除当前槽位 */
+    private static void clearSlot(Player player, ItemStack stack) {
+        applySlotChange(player.level(), player, stack, getSelectedSlot(stack), Optional.empty());
+    }
+
+    /**
+     * 写入或清除当前槽位：operation 为空表示清除。
+     * 与槽位现有内容相同时不响应；槽位已有内容时需连续两次相同操作才真正执行。
+     */
+    private static void applySlotChange(Level level, Player player, ItemStack stack, int slot, Optional<Location> operation) {
+        Location existing = getLocation(stack, slot);
+        if (operation.equals(Optional.ofNullable(existing))) return;
+
+        boolean confirmed = existing != null && operation.equals(stack.get(YCDataComponents.ADDRESS_BOOK_CONFIRM.get()));
+        if (existing != null && !confirmed) {
+            stack.set(YCDataComponents.ADDRESS_BOOK_CONFIRM.get(), operation);
+            if (!level.isClientSide) player.displayClientMessage(confirmMessage(operation, slot), true);
+            return;
+        }
+
+        setLocation(stack, slot, operation);
+        stack.remove(YCDataComponents.ADDRESS_BOOK_CONFIRM.get());
+        if (!level.isClientSide) {
+            player.displayClientMessage(operation.isPresent()
+                    ? Component.translatable("tooltip.yukkuric_bundle.address_book.saved", slot)
+                    : Component.translatable("tooltip.yukkuric_bundle.address_book.cleared", slot), true);
+            level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    operation.isPresent() ? SoundEvents.EXPERIENCE_ORB_PICKUP : SoundEvents.FIRE_EXTINGUISH,
+                    SoundSource.PLAYERS, 1f, 1f);
+        }
+    }
+
+    /** 待确认操作的提示文本 */
+    private static Component confirmMessage(Optional<Location> operation, int slot) {
+        if (operation.isEmpty()) {
+            return Component.translatable("tooltip.yukkuric_bundle.address_book.confirm_clear", slot);
+        }
+        Location location = operation.get();
+        BlockPos dest = location.target();
+        return Component.translatable("tooltip.yukkuric_bundle.address_book.confirm",
+                Component.translatable(location.dimension().location().toLanguageKey("dimension")),
+                dest.getX(), dest.getY(), dest.getZ());
     }
 
     public static int rotateSlot(ItemStack stack, boolean increase) {
         int slot = Math.floorMod(getSelectedSlot(stack) + (increase ? 1 : -1), MAX_SLOTS);
         stack.set(YCDataComponents.ADDRESS_BOOK_SLOT.get(), slot);
+        stack.remove(YCDataComponents.ADDRESS_BOOK_CONFIRM.get());
 
         var names = stack.getOrDefault(YCDataComponents.ADDRESS_BOOK_NAMES.get(),
                 Collections.<String, Component>emptyMap());

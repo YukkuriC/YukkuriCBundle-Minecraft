@@ -12,6 +12,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 import static io.yukkuric.bundle.YukkuriCBundleMod.MOD_ID;
 
@@ -34,6 +35,12 @@ public class YCDataComponents {
             DATA_COMPONENTS.registerComponentType("address_book_slot", builder -> builder
                     .persistent(Codec.INT)
                     .networkSynchronized(ByteBufCodecs.VAR_INT));
+
+    /** 待确认的操作：无组件=没有待确认操作，空值=待确认清除，有值=待确认写入；切槽位或传送后重置 */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Optional<AddressBook.Location>>> ADDRESS_BOOK_CONFIRM =
+            DATA_COMPONENTS.registerComponentType("address_book_confirm", builder -> builder
+                    .persistent(AddressBook.Location.CODEC.optionalFieldOf("location").codec())
+                    .networkSynchronized(ByteBufCodecs.optional(AddressBook.Location.STREAM_CODEC)));
 
     /** 槽位编号 -> 该槽位对应的物品名称 */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Map<String, Component>>> ADDRESS_BOOK_NAMES =
