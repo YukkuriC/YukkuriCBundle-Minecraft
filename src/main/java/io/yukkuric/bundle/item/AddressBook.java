@@ -15,9 +15,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.*;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
@@ -26,10 +24,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 public class AddressBook extends Item implements ShiftScrollable {
     public static final String ID = "address_book";
@@ -109,7 +104,7 @@ public class AddressBook extends Item implements ShiftScrollable {
         } else {
             BlockPos target = location.target();
             tooltip.add(Component.translatable("tooltip.yukkuric_bundle.address_book.location",
-                            location.dimension().location().toString(),
+                            Component.translatable(location.dimension().location().toLanguageKey("dimension")),
                             target.getX(), target.getY(), target.getZ())
                     .withStyle(ChatFormatting.GRAY));
         }
@@ -182,9 +177,11 @@ public class AddressBook extends Item implements ShiftScrollable {
     @Override
     public void onShiftScroll(Player player, ItemStack stack, boolean increase) {
         int slot = rotateSlot(stack, increase);
-        player.displayClientMessage(
-                Component.translatable("tooltip.yukkuric_bundle.address_book.slot", slot)
-                        .withStyle(ChatFormatting.GRAY), true);
+        var text = Component.translatable("tooltip.yukkuric_bundle.address_book.slot", slot)
+                .withStyle(ChatFormatting.GRAY);
+        Component name = stack.get(DataComponents.CUSTOM_NAME);
+        if (name != null) text.append(": ").append(name);
+        player.displayClientMessage(text, true);
     }
 
     /**

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "XXX",
+    "AXB",
+    "XXX"
+  ],
+  "key": {
+    "X": {
+      "item": "minecraft:bookshelf"
+    },
+    "A": {
+      "item": "minecraft:ender_pearl"
+    },
+    "B": {
+      "item": "minecraft:shulker_box"
+    }
+  },
+  "result": {
+    "count": 1,
+    "id": "yukkuric_bundle:address_book"
+  }
+}
