@@ -34,17 +34,7 @@ public abstract class AbstractMengerSponge<T extends BlockEntity> extends Block 
     }
 
     @Override
-    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
-        return SPONGE_SHAPE;
-    }
-
-    @Override
     public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
-        return SPONGE_SHAPE;
-    }
-
-    @Override
-    public VoxelShape getInteractionShape(BlockState state, BlockGetter level, BlockPos pos) {
         return SPONGE_SHAPE;
     }
 
