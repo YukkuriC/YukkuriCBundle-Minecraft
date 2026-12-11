@@ -5,6 +5,7 @@ import io.yukkuric.bundle.block.YCBlocks;
 import io.yukkuric.bundle.client.block.*;
 import io.yukkuric.bundle.client.entity.MagicMissileRenderer;
 import io.yukkuric.bundle.client.entity.YCEntityRenderers;
+import io.yukkuric.bundle.client.item.AddressBookRenderer;
 import io.yukkuric.bundle.client.item.MissileEmitterRenderer;
 import io.yukkuric.bundle.client.particle.FadeLightParticle;
 import io.yukkuric.bundle.damage.YCDamageTypes;
@@ -84,6 +85,7 @@ public class YukkuriCBundleMod {
     @EventBusSubscriber(modid = MOD_ID, value = Dist.CLIENT)
     public static class ClientRegistries {
         private static BlockEntityWithoutLevelRenderer missileEmitterRenderer;
+        private static BlockEntityWithoutLevelRenderer addressBookRenderer;
 
         @SubscribeEvent
         public static void registerParticleProviders(RegisterParticleProvidersEvent event) {
@@ -108,6 +110,16 @@ public class YukkuriCBundleMod {
                     return 0;
                 }
             }, YCItems.MISSILE_EMITTER.get());
+            event.registerItem(new IClientItemExtensions() {
+                @Override
+                public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                    if (addressBookRenderer == null) {
+                        Minecraft minecraft = Minecraft.getInstance();
+                        addressBookRenderer = new AddressBookRenderer(minecraft.getBlockEntityRenderDispatcher(), minecraft.getEntityModels());
+                    }
+                    return addressBookRenderer;
+                }
+            }, YCItems.ADDRESS_BOOK.get());
         }
 
         @SubscribeEvent

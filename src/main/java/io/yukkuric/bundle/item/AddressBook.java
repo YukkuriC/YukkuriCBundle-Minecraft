@@ -1,5 +1,6 @@
 package io.yukkuric.bundle.item;
 
+import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.ChatFormatting;
@@ -9,6 +10,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
@@ -21,6 +23,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.Vec3;
 
@@ -45,7 +49,8 @@ public class AddressBook extends Item implements ShiftScrollable {
         Level level = context.getLevel();
         ItemStack stack = context.getItemInHand();
         int slot = getSelectedSlot(stack);
-        setLocation(stack, slot, new Location(level.dimension(), context.getClickedPos(), context.getClickedFace()));
+        BlockState clicked = level.getBlockState(context.getClickedPos());
+        setLocation(stack, slot, new Location(level.dimension(), context.getClickedPos(), context.getClickedFace(), Optional.of(clicked)));
 
         if (!level.isClientSide) {
             player.displayClientMessage(
@@ -186,18 +191,30 @@ public class AddressBook extends Item implements ShiftScrollable {
 
     /**
      * 点选方块 + 法向量。传送目标为被点选方块沿法向量相邻的那一格。
+     * blockState 为被点选方块的状态，供渲染使用；老记录没有该字段。
      */
-    public record Location(ResourceKey<Level> dimension, BlockPos pos, Direction facing) {
+    public record Location(ResourceKey<Level> dimension, BlockPos pos, Direction facing,
+                           Optional<BlockState> blockState) {
+        /** 方块被移除导致解析失败时回退为空，避免整个组件解析失败 */
+        private static final Codec<Either<BlockState, Optional<BlockState>>> BLOCK_STATE_OR_EMPTY =
+                Codec.<BlockState, Optional<BlockState>>either(BlockState.CODEC, Codec.unit(Optional.<BlockState>empty()));
+        private static final Codec<Optional<BlockState>> LENIENT_BLOCK_STATE = BLOCK_STATE_OR_EMPTY.xmap(
+                either -> either.map(Optional::of, empty -> empty),
+                state -> state.isPresent() ? Either.left(state.get()) : Either.right(Optional.empty())
+        );
+
         public static final Codec<Location> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 ResourceKey.codec(Registries.DIMENSION).fieldOf("dimension").forGetter(Location::dimension),
                 BlockPos.CODEC.fieldOf("pos").forGetter(Location::pos),
-                Direction.CODEC.fieldOf("facing").forGetter(Location::facing)
+                Direction.CODEC.fieldOf("facing").forGetter(Location::facing),
+                LENIENT_BLOCK_STATE.optionalFieldOf("block_state", Optional.empty()).forGetter(Location::blockState)
         ).apply(instance, Location::new));
 
         public static final StreamCodec<RegistryFriendlyByteBuf, Location> STREAM_CODEC = StreamCodec.composite(
                 ResourceKey.streamCodec(Registries.DIMENSION), Location::dimension,
                 BlockPos.STREAM_CODEC, Location::pos,
                 Direction.STREAM_CODEC, Location::facing,
+                ByteBufCodecs.optional(ByteBufCodecs.idMapper(Block.BLOCK_STATE_REGISTRY)), Location::blockState,
                 Location::new
         );
 
